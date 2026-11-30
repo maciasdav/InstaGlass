@@ -82,13 +82,17 @@ half4 main(float2 coord) {
     float radius = radiusAt(coord, cornerRadii);
 
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
+    // La franja de la lente no puede pasar de la mitad de la forma: si las de
+    // arriba y abajo se juntan, el desplazamiento cambia de sentido de golpe en
+    // la línea central y se ve una raya a lo largo de la cápsula.
+    float lensHeight = min(refractionHeight, min(halfSize.x, halfSize.y));
     // Lejos del borde: vidrio plano, sin deformación.
-    if (-sd >= refractionHeight) {
+    if (-sd >= lensHeight) {
         return content.eval(coord);
     }
     sd = min(sd, 0.0);
 
-    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
+    float d = circleMap(1.0 - -sd / lensHeight) * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));
 
@@ -127,12 +131,16 @@ half4 main(float2 coord) {
     float radius = radiusAt(coord, cornerRadii);
 
     float sd = sdRoundedRect(centeredCoord, halfSize, radius);
-    if (-sd >= refractionHeight) {
+    // La franja de la lente no puede pasar de la mitad de la forma: si las de
+    // arriba y abajo se juntan, el desplazamiento cambia de sentido de golpe en
+    // la línea central y se ve una raya a lo largo de la cápsula.
+    float lensHeight = min(refractionHeight, min(halfSize.x, halfSize.y));
+    if (-sd >= lensHeight) {
         return content.eval(coord);
     }
     sd = min(sd, 0.0);
 
-    float d = circleMap(1.0 - -sd / refractionHeight) * refractionAmount;
+    float d = circleMap(1.0 - -sd / lensHeight) * refractionAmount;
     float gradRadius = min(radius * 1.5, min(halfSize.x, halfSize.y));
     float2 grad = normalize(gradSdRoundedRect(centeredCoord, halfSize, gradRadius) + depthEffect * normalize(centeredCoord));
 
