@@ -41,6 +41,10 @@ private const val IG_PACKAGE = "com.instagram.android"
  * La tarjeta de estado. Activa: la de "Working" del gestor de KernelSU en
  * Miuix (verde, con un check enorme asomando por la esquina), igual en los
  * dos estilos y sin animaciones. Tocarla abre Instagram.
+ *
+ * "Activa" solo significa que el módulo está habilitado en LSPosed / Vector
+ * (ver [SettingsStore]): no que Instagram esté en su scope ni que el hook haya
+ * cargado allí. Por eso dice "Enabled" y debajo recuerda lo que suele faltar.
  */
 @Composable
 internal fun StatusCard(active: Boolean) {
@@ -63,7 +67,26 @@ internal fun StatusCard(active: Boolean) {
         indication = null,
         onClick = openInstagram,
     )
-    if (active) WorkingCard(card.then(click), version, igVersion) else NotActiveCard(card)
+    if (!active) {
+        NotActiveCard(card)
+        return
+    }
+    Column {
+        WorkingCard(card.then(click), version, igVersion)
+        Box(Modifier.padding(horizontal = if (miuix) 24.dp else 28.dp).padding(bottom = 12.dp)) {
+            CardText(
+                if (igVersion == null) {
+                    "The official Instagram app (com.instagram.android) isn't installed. " +
+                        "InstaGlass only works with it, not with Lite, clones or mods."
+                } else {
+                    "No glass bar in Instagram? Tick Instagram in InstaGlass's scope, " +
+                        "then force-stop Instagram and open it again."
+                },
+                13.sp,
+                FontWeight.Normal,
+            )
+        }
+    }
 }
 
 @Composable
@@ -100,7 +123,7 @@ private fun WorkingCard(modifier: Modifier, version: String, igVersion: String?)
             contentAlignment = Alignment.TopStart,
         ) {
             Column {
-                CardText("Working", 22.sp, FontWeight.SemiBold)
+                CardText("Module enabled", 22.sp, FontWeight.SemiBold)
                 Spacer(Modifier.height(1.dp))
                 CardText("Version: $version", 15.sp, FontWeight.Normal)
             }

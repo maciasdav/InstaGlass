@@ -32,8 +32,8 @@ android {
         targetSdk = 36
         // En CI salen del tag (v1.2.3 → 1.2.3) y de 100 + el número de ejecución,
         // para quedar siempre por encima de las compilaciones locales.
-        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 102
-        versionName = providers.gradleProperty("versionName").orNull ?: "1.0.2"
+        versionCode = providers.gradleProperty("versionCode").orNull?.toInt() ?: 103
+        versionName = providers.gradleProperty("versionName").orNull ?: "1.0.3"
     }
 
     signingConfigs {
