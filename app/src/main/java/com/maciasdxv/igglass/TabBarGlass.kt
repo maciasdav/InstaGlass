@@ -364,6 +364,8 @@ internal object TabBarGlass {
             // reiniciar sus propiedades al remontarla: revisarla en cada frame.
             if (GlassParams.REELS_LIFT_UI && currentTab() == "clips_tab") {
                 safe("interfaz de reels") { liftReelsUi() }
+            } else {
+                safe("restaurar interfaz de reels") { resetReelsUi() }
             }
             safe("elementos flotantes") { liftFloatingUi() }
             capsule.updateBackdrop()
@@ -458,6 +460,9 @@ internal object TabBarGlass {
             val pager = reelsPager ?: findById(bar.rootView, "clips_viewer_view_pager")?.also { reelsPager = it }
             if (pager == null || !pager.isAttachedToWindow) {
                 reelsPager = null
+                // Otra pantalla encima (un hashtag, un perfil...): dejar todo como estaba
+                // y volver a calcularlo desde cero al regresar.
+                resetReelsUi()
                 return
             }
             // Cuánto invade la página la zona de la barra (sin las transformaciones de la barra).
@@ -471,11 +476,48 @@ internal object TabBarGlass {
             val videos = ArrayList<View>()
             val gradients = ArrayList<View>()
             collectReelsUi(pager, targets, videos, gradients)
+            // Si Instagram anida un objetivo dentro de otro (cambia según el reel),
+            // subir los dos lo subiría el doble: basta con el de fuera.
+            targets.removeAll { t -> targets.any { o -> o !== t && isAncestor(o, t) } }
+
+            // Lo que se tocó antes y ya no es objetivo (Instagram recicla vistas al
+            // pasar de reel o al volver de otra pantalla) vuelve a su estado.
+            val stale = reelsTouched.keys.filter { it !in targets && it !in gradients }
+            stale.forEach(::restoreReelsView)
+
             for (view in targets) {
+                reelsTouched[view] = Unit
                 if (view.translationY != -lift) view.translationY = -lift
             }
-            gradients.forEach { stretchGradient(it, lift) }
+            gradients.forEach {
+                reelsTouched[it] = Unit
+                stretchGradient(it, lift)
+            }
             if (GlassParams.REELS_FILL_VIDEO) videos.forEach(::fillPage)
+        }
+
+        /** Vistas de Reels a las que se les cambió posición o escala. */
+        private val reelsTouched = WeakHashMap<View, Unit>()
+
+        /** Deshace todo lo hecho a la interfaz de Reels. */
+        private fun resetReelsUi() {
+            if (reelsTouched.isEmpty()) return
+            reelsTouched.keys.toList().forEach(::restoreReelsView)
+        }
+
+        private fun restoreReelsView(view: View) {
+            reelsTouched.remove(view)
+            if (view.translationY != 0f) view.translationY = 0f
+            if (view.scaleY != 1f) view.scaleY = 1f
+        }
+
+        private fun isAncestor(ancestor: View, view: View): Boolean {
+            var p = view.parent
+            while (p is View) {
+                if (p === ancestor) return true
+                p = p.parent
+            }
+            return false
         }
 
         /**
