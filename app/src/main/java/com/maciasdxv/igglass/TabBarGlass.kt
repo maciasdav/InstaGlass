@@ -588,12 +588,19 @@ internal object TabBarGlass {
         /** Alto de la barra agrandada a la cápsula. */
         private val capsuleHeight = (GlassParams.CAPSULE_HEIGHT_DP * density).toInt()
 
+        /** Separación extra bajo la cápsula ([GlassParams.CAPSULE_MARGIN_BOTTOM_DP]). */
+        private fun bottomGap() = (GlassParams.CAPSULE_MARGIN_BOTTOM_DP * density).roundToInt().coerceAtLeast(0)
+
         private fun coordinatorMargin() = if (nativeLayout()) navInset else 0
-        private fun barMargin() = if (nativeLayout()) 0 else navInset
+        private fun barMargin() = (if (nativeLayout()) 0 else navInset) + bottomGap()
 
         /** En modo nativo el contenido acaba [GlassParams.NATIVE_OVERLAP_DP] por debajo del borde de la cápsula. */
         private fun siblingMargin() =
-            if (nativeLayout()) (capsuleHeight - (GlassParams.NATIVE_OVERLAP_DP * density).toInt()).coerceAtLeast(0) else 0
+            if (nativeLayout()) {
+                (capsuleHeight + bottomGap() - (GlassParams.NATIVE_OVERLAP_DP * density).toInt()).coerceAtLeast(0)
+            } else {
+                0
+            }
 
         private fun registerLayoutRules() {
             coordinator?.let {

@@ -30,6 +30,9 @@ import com.maciasdxv.igglass.Settings
 import com.maciasdxv.igglass.safe
 import kotlin.math.roundToInt
 
+/** Lo que la vista previa deja bajo la barra en lugar de la franja de navegación del sistema. */
+private const val PREVIEW_NAV_INSET_DP = 16f
+
 /**
  * Vista previa de la barra flotante, armada con las mismas piezas que el
  * módulo usa dentro de Instagram (cápsula, píldora, presión y arrastre) sobre
@@ -85,7 +88,7 @@ internal class PreviewBarView(context: Context) : FrameLayout(context) {
             }
         }
         addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, dp(GlassParams.CAPSULE_HEIGHT_DP), Gravity.BOTTOM).apply {
-            bottomMargin = dp(16f)
+            bottomMargin = dp(PREVIEW_NAV_INSET_DP + GlassParams.CAPSULE_MARGIN_BOTTOM_DP)
         })
         bar.background = capsule
         // Después de agregar los íconos: el estado "seleccionado" solo baja a los hijos que ya existen.
@@ -122,10 +125,13 @@ internal class PreviewBarView(context: Context) : FrameLayout(context) {
 
     /** Lleva la barra a los ajustes actuales y graba lo que hay detrás de la cápsula. */
     private fun onPreDraw() {
-        val lp = bar.layoutParams
+        val lp = bar.layoutParams as LayoutParams
         val h = dp(GlassParams.CAPSULE_HEIGHT_DP)
-        if (lp.height != h) {
+        // 16dp hacen de franja de navegación del sistema; encima, el margen inferior del ajuste.
+        val bottom = dp(PREVIEW_NAV_INSET_DP + GlassParams.CAPSULE_MARGIN_BOTTOM_DP)
+        if (lp.height != h || lp.bottomMargin != bottom) {
             lp.height = h
+            lp.bottomMargin = bottom
             bar.layoutParams = lp
         }
         val padH = dp(GlassParams.CAPSULE_MARGIN_H_DP + GlassParams.CAPSULE_PADDING_H_DP)

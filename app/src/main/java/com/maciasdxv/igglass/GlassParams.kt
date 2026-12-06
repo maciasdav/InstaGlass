@@ -113,6 +113,12 @@ internal object GlassParams {
     /** Separación entre la cápsula y los lados de la pantalla (iOS: ~21dp). */
     @JvmField var CAPSULE_MARGIN_H_DP = 21f
 
+    /**
+     * Separación extra entre la cápsula y el borde inferior, sobre la franja de
+     * navegación del sistema: con más de 0 la barra queda "colgando" como en iOS.
+     */
+    @JvmField var CAPSULE_MARGIN_BOTTOM_DP = 0f
+
     /** Separación entre los bordes de la cápsula y la primera/última pestaña. */
     @JvmField var CAPSULE_PADDING_H_DP = 0f
 
