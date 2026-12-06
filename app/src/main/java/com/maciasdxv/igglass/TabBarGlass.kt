@@ -45,6 +45,10 @@ internal object TabBarGlass {
     /** Cada cuánto volver a buscar un elemento flotante que no está. */
     private const val FLOATING_RETRY_MS = 100L
 
+    /** Diferencia mínima entre el alto de la barra y el de sus pestañas para considerarla flotante. */
+    private const val NATIVE_FLOATING_MIN_GAP_DP = 16
+    private const val LITHO_VIEW = "com.facebook.litho.LithoView"
+
     /** Desde este ancho de ventana Instagram cambia la barra inferior por la lateral. */
     private const val WIDE_WINDOW_DP = 600
 
@@ -144,6 +148,22 @@ internal object TabBarGlass {
 
         /** Alto original de la barra: el margen con el que Instagram aparta el contenido. */
         private val barSpace = bar.layoutParams?.height?.takeIf { it > 0 } ?: bar.height
+
+        /**
+         * Alto de las pestañas. En la barra clásica es el de la barra; con la barra
+         * flotante de Instagram es menor (la barra guarda debajo el hueco en que flota).
+         */
+        private val tabHeight = tabViews.firstOrNull()?.let { tab ->
+            tab.layoutParams?.height?.takeIf { it > 0 } ?: tab.height.takeIf { it > 0 }
+        } ?: barSpace
+        /**
+         * Instagram tiene activa su propia barra flotante (452+, activada desde su
+         * servidor): la barra es bastante más alta que sus pestañas, porque guarda
+         * debajo el hueco en el que flota, y la franja del sistema ya no se reserva
+         * con un margen. En la barra clásica las pestañas ocupan todo el alto.
+         */
+        private val nativeFloating = barSpace - tabHeight >= NATIVE_FLOATING_MIN_GAP_DP * density
+
         /** Alto de la franja de navegación del sistema que Instagram reserva. */
         private var navInset = (coordinator?.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin ?: 0
 
@@ -166,12 +186,21 @@ internal object TabBarGlass {
          */
         private var active = false
 
-        /** Vistas a las que Instagram aparta del borde inferior con un margen igual a [barSpace]. */
+        /**
+         * Vistas a las que Instagram aparta del borde inferior para dejar sitio a su
+         * barra. Con la barra clásica llevan un margen igual a [barSpace]. Con su
+         * barra flotante el feed llega hasta abajo (margen 0), pero al entrar en Reels
+         * Instagram les pone un margen propio (algo menor que [barSpace]) y el video
+         * queda cortado a media cápsula: ahí se toman todas las que ocupan el alto
+         * completo, sea cual sea el margen que tengan al instalar.
+         */
         private val spacedSiblings = wrapper?.let { w ->
             (0 until w.indexOfChild(bar)).mapNotNull { w.getChildAt(it) }.filter { child ->
+                val lp = child.layoutParams as? ViewGroup.MarginLayoutParams
                 // Los ViewStub no ocupan espacio: corregirlos solo costaría frames.
-                child !== shadow && child !is ViewStub &&
-                    (child.layoutParams as? ViewGroup.MarginLayoutParams)?.bottomMargin == barSpace
+                child !== shadow && child !is ViewStub && lp != null &&
+                    (lp.bottomMargin == barSpace ||
+                        (nativeFloating && lp.height == ViewGroup.LayoutParams.MATCH_PARENT))
             }
         }.orEmpty()
 
@@ -237,7 +266,9 @@ internal object TabBarGlass {
             })
             GlassLog.i(
                 "barra instalada (${bar.width}x${bar.height}, ${tabs.size} pestañas, " +
-                    "flotante=$floating, arrastre=${dragView != null}, franja sistema=${navInset}px)",
+                    "flotante=$floating, arrastre=${dragView != null}, franja sistema=${navInset}px, " +
+                    "barra flotante de Instagram=$nativeFloating, base inferior=${baseBottomDp}dp, " +
+                    "contenido=${spacedSiblings.joinToString { LayoutGuard.nameOf(it) }})",
             )
         }
 
@@ -452,9 +483,16 @@ internal object TabBarGlass {
 
         /**
          * Reels: el video llega hasta abajo, pero su interfaz está anclada al borde
-         * inferior de la página y quedaría bajo la cápsula. Se sube con translationY
-         * (que también mueve su zona de toque) hasta quedar encima de la cápsula.
-         * Se busca en todas las páginas cargadas (la actual y las vecinas).
+         * inferior de la página y quedaría bajo la cápsula. Se sube con scrollY del
+         * contenedor (que también mueve su zona de toque) hasta quedar encima de la
+         * cápsula. Se busca en todas las páginas cargadas (la actual y las vecinas).
+         *
+         * No se usa translationY: cuando Litho anima algo de esa interfaz (al volver
+         * de un hashtag, al abrir la descripción...) calcula la posición de cada vista
+         * sumando getY() de sus padres, ve nuestra traslación y la "corrige" dándole
+         * al hijo la traslación contraria. El hijo queda bajado y recortado por su
+         * contenedor: la descripción y el usuario desaparecen y los botones bajan.
+         * scrollY no entra en ese cálculo.
          */
         private fun liftReelsUi() {
             val pager = reelsPager ?: findById(bar.rootView, "clips_viewer_view_pager")?.also { reelsPager = it }
@@ -485,9 +523,12 @@ internal object TabBarGlass {
             val stale = reelsTouched.keys.filter { it !in targets && it !in gradients }
             stale.forEach(::restoreReelsView)
 
+            val scroll = lift.roundToInt()
+            LithoVisibleArea.clear()
             for (view in targets) {
                 reelsTouched[view] = Unit
-                if (view.translationY != -lift) view.translationY = -lift
+                if (view.scrollY != scroll) view.scrollY = scroll
+                lithoViewOf(view)?.let { LithoVisibleArea.set(it, scroll) }
             }
             gradients.forEach {
                 reelsTouched[it] = Unit
@@ -496,19 +537,30 @@ internal object TabBarGlass {
             if (GlassParams.REELS_FILL_VIDEO) videos.forEach(::fillPage)
         }
 
-        /** Vistas de Reels a las que se les cambió posición o escala. */
+        /** Vistas de Reels a las que se les cambió el desplazamiento o la escala. */
         private val reelsTouched = WeakHashMap<View, Unit>()
 
         /** Deshace todo lo hecho a la interfaz de Reels. */
         private fun resetReelsUi() {
+            LithoVisibleArea.clear()
             if (reelsTouched.isEmpty()) return
             reelsTouched.keys.toList().forEach(::restoreReelsView)
         }
 
         private fun restoreReelsView(view: View) {
             reelsTouched.remove(view)
-            if (view.translationY != 0f) view.translationY = 0f
+            if (view.scrollY != 0) view.scrollY = 0
             if (view.scaleY != 1f) view.scaleY = 1f
+        }
+
+        /** La LithoView que monta [view]: la más cercana hacia arriba. */
+        private fun lithoViewOf(view: View): View? {
+            var p = view.parent
+            while (p is View) {
+                if (p.javaClass.name == LITHO_VIEW) return p
+                p = p.parent
+            }
+            return null
         }
 
         private fun isAncestor(ancestor: View, view: View): Boolean {
@@ -630,8 +682,13 @@ internal object TabBarGlass {
         /** Alto de la barra agrandada a la cápsula. */
         private val capsuleHeight = (GlassParams.CAPSULE_HEIGHT_DP * density).toInt()
 
-        /** Separación extra bajo la cápsula ([GlassParams.CAPSULE_MARGIN_BOTTOM_DP]). */
-        private fun bottomGap() = (GlassParams.CAPSULE_MARGIN_BOTTOM_DP * density).roundToInt().coerceAtLeast(0)
+
+        /** Base bajo la cápsula: la altura de la barra flotante de Instagram, o 0 con la clásica. */
+        private val baseBottomDp = if (nativeFloating) InstagramVersion.FLOATING_BAR_OFFSET_DP else 0f
+
+        /** Separación bajo la cápsula: la base más [GlassParams.CAPSULE_MARGIN_BOTTOM_DP]. */
+        private fun bottomGap() =
+            ((baseBottomDp + GlassParams.CAPSULE_MARGIN_BOTTOM_DP) * density).roundToInt().coerceAtLeast(0)
 
         private fun coordinatorMargin() = if (nativeLayout()) navInset else 0
         private fun barMargin() = (if (nativeLayout()) 0 else navInset) + bottomGap()
@@ -646,12 +703,12 @@ internal object TabBarGlass {
 
         private fun registerLayoutRules() {
             coordinator?.let {
-                LayoutGuard.register(it, LayoutGuard.Rule(::coordinatorMargin) { incoming ->
+                LayoutGuard.register(it, LayoutGuard.Rule(::coordinatorMargin, onIncoming = { incoming ->
                     // Instagram pone aquí el alto de la franja del sistema: tomarlo como referencia.
                     if (incoming > 0) navInset = incoming
-                })
+                }))
             }
-            LayoutGuard.register(bar, LayoutGuard.Rule(::barMargin))
+            LayoutGuard.register(bar, LayoutGuard.Rule(::barMargin, height = { capsuleHeight }))
             spacedSiblings.forEach { LayoutGuard.register(it, LayoutGuard.Rule(::siblingMargin)) }
         }
 
@@ -689,8 +746,9 @@ internal object TabBarGlass {
                 changed = true
             }
             val padH = ((GlassParams.CAPSULE_MARGIN_H_DP + GlassParams.CAPSULE_PADDING_H_DP) * density).toInt()
-            // Las pestañas conservan el alto original de la barra: centrarlas en la cápsula.
-            val padV = ((capsuleHeight - barSpace) / 2).coerceAtLeast(0)
+            // Las pestañas conservan su alto: centrarlas en la cápsula. Con el mismo
+            // relleno arriba y abajo quedan centradas sea cual sea la gravedad de la barra.
+            val padV = ((capsuleHeight - tabHeight) / 2).coerceAtLeast(0)
             if (bar.paddingLeft != padH || bar.paddingRight != padH ||
                 bar.paddingTop != padV || bar.paddingBottom != padV
             ) {

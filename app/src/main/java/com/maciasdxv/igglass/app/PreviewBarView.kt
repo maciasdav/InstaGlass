@@ -23,6 +23,7 @@ import android.widget.LinearLayout
 import com.maciasdxv.igglass.BarPressEffect
 import com.maciasdxv.igglass.CapsuleGlassDrawable
 import com.maciasdxv.igglass.GlassParams
+import com.maciasdxv.igglass.InstagramVersion
 import com.maciasdxv.igglass.GlassPillDrawable
 import com.maciasdxv.igglass.PillDragView
 import com.maciasdxv.igglass.PillFollower
@@ -44,6 +45,9 @@ internal class PreviewBarView(context: Context) : FrameLayout(context) {
 
     private val density = resources.displayMetrics.density
     private fun dp(v: Float) = (v * density).roundToInt()
+
+    /** Misma base que dentro de Instagram, según la versión instalada. */
+    private val baseBottomDp = InstagramVersion.baseBottomOffsetDp(context)
 
     /** Tema de Instagram que imita la vista previa (selector claro / oscuro de la app). */
     var light = false
@@ -88,7 +92,7 @@ internal class PreviewBarView(context: Context) : FrameLayout(context) {
             }
         }
         addView(bar, LayoutParams(LayoutParams.MATCH_PARENT, dp(GlassParams.CAPSULE_HEIGHT_DP), Gravity.BOTTOM).apply {
-            bottomMargin = dp(PREVIEW_NAV_INSET_DP + GlassParams.CAPSULE_MARGIN_BOTTOM_DP)
+            bottomMargin = dp(PREVIEW_NAV_INSET_DP + (baseBottomDp + GlassParams.CAPSULE_MARGIN_BOTTOM_DP).coerceAtLeast(0f))
         })
         bar.background = capsule
         // Después de agregar los íconos: el estado "seleccionado" solo baja a los hijos que ya existen.
@@ -128,7 +132,7 @@ internal class PreviewBarView(context: Context) : FrameLayout(context) {
         val lp = bar.layoutParams as LayoutParams
         val h = dp(GlassParams.CAPSULE_HEIGHT_DP)
         // 16dp hacen de franja de navegación del sistema; encima, el margen inferior del ajuste.
-        val bottom = dp(PREVIEW_NAV_INSET_DP + GlassParams.CAPSULE_MARGIN_BOTTOM_DP)
+        val bottom = dp(PREVIEW_NAV_INSET_DP + (baseBottomDp + GlassParams.CAPSULE_MARGIN_BOTTOM_DP).coerceAtLeast(0f))
         if (lp.height != h || lp.bottomMargin != bottom) {
             lp.height = h
             lp.bottomMargin = bottom

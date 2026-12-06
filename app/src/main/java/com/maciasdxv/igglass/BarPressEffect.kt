@@ -126,15 +126,20 @@ internal class BarPressEffect(
     /**
      * Al soltar, Instagram suele cambiar de pestaña y bloquear su hilo principal
      * (la primera vez, hasta ~650 ms). Los resortes de aquí se congelarían con la
-     * barra agrandada. En su lugar, la vuelta a reposo se lanza en el
+     * barra agrandada (o a medio desencoger) y luego darían un brinco. En su lugar, la vuelta a reposo se lanza en el
      * RenderThread con la misma curva de resorte: sigue aunque Instagram esté
      * bloqueado. False si no se puede (y entonces se usan los resortes).
      */
     private fun releaseOnRenderThread(): Boolean {
         if (!active || !GlassParams.PRESS_RELEASE_RENDER_THREAD || !RenderThreadAnim.available) return false
-        // El encogido mueve el borde inferior: ese caso lo siguen llevando los resortes.
-        if (compact.target != 0.0 || compact.value != 0.0) return false
+        // Solo si la barra vuelve a su tamaño completo (tocarla la desencoge).
+        if (compact.target != 0.0) return false
         if (!bar.isAttachedToWindow) return false
+        // Si viene encogida, escala y altura van con la misma curva: así el
+        // borde inferior se queda en su sitio durante toda la vuelta.
+        val expanding = compact.value != 0.0
+        val scaleCurve = if (expanding) COMPACT_CURVE else SCALE_CURVE
+        val shiftCurve = if (expanding) COMPACT_CURVE else SHIFT_CURVE
         return try {
             val from = floatArrayOf(bar.scaleX, bar.scaleY, bar.translationX, bar.translationY)
             val to = floatArrayOf(baseSx, baseSy, baseTx, baseTy)
@@ -142,14 +147,15 @@ internal class BarPressEffect(
             press.reset()
             shiftX.reset()
             shiftY.reset()
+            compact.reset()
             active = false
             amount = 0f
-            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.SCALE_X!!, to[0], SCALE_CURVE)
-            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.SCALE_Y!!, to[1], SCALE_CURVE)
-            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.TRANSLATION_X!!, to[2], SHIFT_CURVE)
-            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.TRANSLATION_Y!!, to[3], SHIFT_CURVE)
+            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.SCALE_X!!, to[0], scaleCurve)
+            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.SCALE_Y!!, to[1], scaleCurve)
+            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.TRANSLATION_X!!, to[2], shiftCurve)
+            rtAnimators += RenderThreadAnim.start(bar, RenderThreadAnim.TRANSLATION_Y!!, to[3], shiftCurve)
             onRenderThreadRelease?.invoke(
-                BarReleaseAnim(from, to, bar.pivotX, bar.pivotY, SCALE_CURVE, SHIFT_CURVE),
+                BarReleaseAnim(from, to, bar.pivotX, bar.pivotY, scaleCurve, shiftCurve),
             )
             // El brillo vive en el fondo de la barra: apagarlo en el próximo frame.
             bar.invalidate()
@@ -285,6 +291,7 @@ internal class BarPressEffect(
         /** Las mismas curvas de presión y desplazamiento, para la vuelta en el RenderThread. */
         val SCALE_CURVE by lazy { SpringCurve(PRESS_STIFFNESS, PRESS_DAMPING) }
         val SHIFT_CURVE by lazy { SpringCurve(SHIFT_STIFFNESS, SHIFT_DAMPING) }
+        val COMPACT_CURVE by lazy { SpringCurve(COMPACT_STIFFNESS, COMPACT_DAMPING) }
 
         /**
          * Resistencia de goma (la de iOS): crece casi lineal al principio y se

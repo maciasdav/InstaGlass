@@ -86,8 +86,9 @@ internal object Settings {
         Number("capsule_margin", "Side margin", Section.CAPSULE,
             field = P::CAPSULE_MARGIN_H_DP, min = 0f, max = 48f, unit = "dp"),
         Number("capsule_margin_bottom", "Bottom margin", Section.CAPSULE,
-            "Extra space below the capsule, so it floats higher.",
-            field = P::CAPSULE_MARGIN_BOTTOM_DP, min = 0f, max = 48f, unit = "dp"),
+            "Extra space below the capsule. On Instagram 452 and later, 0 matches Instagram's own floating bar; " +
+                "go to -32 if you still have the classic bar.",
+            field = P::CAPSULE_MARGIN_BOTTOM_DP, min = -InstagramVersion.FLOATING_BAR_OFFSET_DP, max = 48f, unit = "dp"),
         Number("capsule_blur", "Blur", Section.CAPSULE,
             field = P::CAPSULE_BLUR_DP, min = 0f, max = 24f, unit = "dp"),
         Number("capsule_saturation", "Saturation", Section.CAPSULE,

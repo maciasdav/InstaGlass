@@ -184,7 +184,17 @@ internal class OffThreadPill private constructor(
         if (!g.sameAs(geometry)) geometry = g
         fillColor = drawable.restFillColor()
         val m = FloatArray(9).also { bar.matrix.getValues(it) }
-        if (!m.contentEquals(barMatrix)) barMatrix = m
+        if (!m.contentEquals(barMatrix)) {
+            barMatrix = m
+            // La barra se encoge o se presiona mientras la capa tiene el relevo.
+            // Si la píldora ya está quieta su hilo no redibuja, y la capa
+            // mostraría la píldora con el tamaño viejo, saliéndose de la
+            // cápsula, hasta que el principal devuelva el relevo (al abrir
+            // Instagram eso puede tardar).
+            if (layerShown && barAnim?.isRunning(SystemClock.uptimeMillis()) != true) {
+                worker.post { safe("redibujar píldora (barra)") { if (motion.isFlat) draw() } }
+            }
+        }
 
         val parent = bar.parent as? View ?: return
         parent.getLocationInWindow(loc)

@@ -35,6 +35,28 @@ class HookEntry : IXposedHookLoadPackage {
         safe("hook ViewGroup.measureChildWithMargins") { hookMeasureChildWithMargins() }
         safe("hook View.onScrollChanged") { hookOnScrollChanged() }
         safe("hook SurfaceView") { hookSurfaceViews() }
+        safe("hook View.getGlobalVisibleRect") { hookGlobalVisibleRect() }
+    }
+
+    /** Ver [LithoVisibleArea]. */
+    private fun hookGlobalVisibleRect() {
+        XposedHelpers.findAndHookMethod(
+            View::class.java, "getGlobalVisibleRect",
+            android.graphics.Rect::class.java, android.graphics.Point::class.java,
+            object : XC_MethodHook() {
+                override fun afterHookedMethod(param: MethodHookParam) {
+                    val rect = param.args[0] as? android.graphics.Rect ?: return
+                    safe("getGlobalVisibleRect") {
+                        LithoVisibleArea.afterGetGlobalVisibleRect(
+                            param.thisObject as View,
+                            rect,
+                            param.args[1] as? android.graphics.Point,
+                            param.result == true,
+                        )
+                    }
+                }
+            },
+        )
     }
 
     /** Lleva la cuenta de las SurfaceView (videos) para [VideoBlur]. */

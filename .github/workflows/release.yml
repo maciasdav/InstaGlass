@@ -59,10 +59,31 @@ jobs:
             -PversionCode="$((100 + ${{ github.run_number }}))"
           cp app/build/outputs/apk/release/app-release.apk "instaglass-${{ steps.version.outputs.tag }}.apk"
 
+      # Las notas salen de la sección "## <versión>" de CHANGELOG.md. Si no hay
+      # sección para esta versión, se usan las notas automáticas de GitHub.
+      - name: Notas de la versión
+        id: notes
+        run: |
+          awk -v v="${{ steps.version.outputs.name }}" '
+            /^## / { on = ($2 == v) ; next }
+            on
+          ' CHANGELOG.md > release-notes.md
+          if [ -s release-notes.md ] && grep -q '[^[:space:]]' release-notes.md; then
+            echo "generate=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::CHANGELOG.md no tiene sección para ${{ steps.version.outputs.name }}; se usan notas automáticas"
+            : > release-notes.md
+            echo "generate=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Publicar Release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
+          # El tag se crea sobre el commit compilado, no sobre la rama por defecto
+          # (al lanzar a mano desde otra rama, la 1.0.3 quedó apuntando a main).
+          target_commitish: ${{ github.sha }}
           name: InstaGlass ${{ steps.version.outputs.tag }}
-          generate_release_notes: true
+          body_path: release-notes.md
+          generate_release_notes: ${{ steps.notes.outputs.generate }}
           files: instaglass-${{ steps.version.outputs.tag }}.apk

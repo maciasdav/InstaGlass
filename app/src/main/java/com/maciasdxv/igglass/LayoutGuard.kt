@@ -21,6 +21,8 @@ internal object LayoutGuard {
         val desired: () -> Int,
         /** Recibe el margen que Instagram intentaba poner (antes de reescribirlo). */
         val onIncoming: (Int) -> Unit = {},
+        /** Si no es null, el alto que debe tener la vista (se reescribe igual que el margen). */
+        val height: (() -> Int)? = null,
     )
 
     private val rules = WeakHashMap<View, Rule>()
@@ -36,6 +38,7 @@ internal object LayoutGuard {
     fun beforeSetLayoutParams(view: View, lp: ViewGroup.LayoutParams?) {
         if (rules.isEmpty()) return
         val rule = rules[view] ?: return
+        fixHeight(view, rule, lp)
         val margins = lp as? ViewGroup.MarginLayoutParams ?: return
         rule.onIncoming(margins.bottomMargin)
         val want = rule.desired()
@@ -54,6 +57,7 @@ internal object LayoutGuard {
     fun beforeMeasureChild(child: View) {
         if (rules.isEmpty()) return
         val rule = rules[child] ?: return
+        fixHeight(child, rule, child.layoutParams)
         val margins = child.layoutParams as? ViewGroup.MarginLayoutParams ?: return
         val want = rule.desired()
         if (margins.bottomMargin != want) {
@@ -61,6 +65,18 @@ internal object LayoutGuard {
             GlassLog.i("fijo al medir: ${nameOf(child)} mar.bottom ${margins.bottomMargin} -> ${rule.desired()}")
             margins.bottomMargin = rule.desired()
         }
+    }
+
+    /**
+     * Instagram devuelve la barra a su alto original al cambiar de pestaña. Si
+     * llega a medirse así un frame, la barra brinca y la capa del vidrio se
+     * rehace a ese tamaño (el fondo se ve estirado). Se corrige antes de medir.
+     */
+    private fun fixHeight(view: View, rule: Rule, lp: ViewGroup.LayoutParams?) {
+        val want = rule.height?.invoke() ?: return
+        if (lp == null || want <= 0 || lp.height == want) return
+        GlassLog.i("intercepto: ${nameOf(view)} alto ${lp.height} -> $want")
+        lp.height = want
     }
 
     fun nameOf(view: View): String = try {

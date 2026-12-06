@@ -43,8 +43,8 @@ private const val IG_PACKAGE = "com.instagram.android"
  * dos estilos y sin animaciones. Tocarla abre Instagram.
  *
  * "Activa" solo significa que el módulo está habilitado en LSPosed / Vector
- * (ver [SettingsStore]): no que Instagram esté en su scope ni que el hook haya
- * cargado allí. Por eso dice "Enabled" y debajo recuerda lo que suele faltar.
+ * (ver [SettingsStore]): no que el hook haya cargado en Instagram. Por eso
+ * dice "Module enabled". Si falta el Instagram oficial, lo avisa debajo.
  */
 @Composable
 internal fun StatusCard(active: Boolean) {
@@ -73,18 +73,15 @@ internal fun StatusCard(active: Boolean) {
     }
     Column {
         WorkingCard(card.then(click), version, igVersion)
-        Box(Modifier.padding(horizontal = if (miuix) 24.dp else 28.dp).padding(bottom = 12.dp)) {
-            CardText(
-                if (igVersion == null) {
+        if (igVersion == null) {
+            Box(Modifier.padding(horizontal = if (miuix) 24.dp else 28.dp).padding(bottom = 12.dp)) {
+                CardText(
                     "The official Instagram app (com.instagram.android) isn't installed. " +
-                        "InstaGlass only works with it, not with Lite, clones or mods."
-                } else {
-                    "No glass bar in Instagram? Tick Instagram in InstaGlass's scope, " +
-                        "then force-stop Instagram and open it again."
-                },
-                13.sp,
-                FontWeight.Normal,
-            )
+                        "InstaGlass only works with it, not with Lite, clones or mods.",
+                    13.sp,
+                    FontWeight.Normal,
+                )
+            }
         }
     }
 }

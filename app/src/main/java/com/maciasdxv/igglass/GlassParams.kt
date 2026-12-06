@@ -115,7 +115,8 @@ internal object GlassParams {
 
     /**
      * Separación extra entre la cápsula y el borde inferior, sobre la franja de
-     * navegación del sistema: con más de 0 la barra queda "colgando" como en iOS.
+     * navegación del sistema y sobre la base de [InstagramVersion] (32dp desde
+     * Instagram 452, donde está su propia barra flotante; 0 antes).
      */
     @JvmField var CAPSULE_MARGIN_BOTTOM_DP = 0f
 
