@@ -1,0 +1,169 @@
+package io.github.maciasdav.instaglass.app
+
+import android.content.Context
+import android.content.pm.PackageManager
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.maciasdav.instaglass.BuildConfig
+import androidx.compose.material3.Text as M3Text
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+
+private const val IG_PACKAGE = "com.instagram.android"
+
+/**
+ * The status card. When active: the KernelSU manager's "Working" card in
+ * Miuix (green, with a huge check peeking from the corner), the same in both
+ * styles and without animations. Tapping it opens Instagram.
+ *
+ * "Active" only means the module is enabled in LSPosed / Vector (see
+ * [SettingsStore]), not that the hook loaded in Instagram. That's why it
+ * says "Module enabled". If the official Instagram is missing, it says so
+ * below.
+ */
+@Composable
+internal fun StatusCard(active: Boolean) {
+    val context = LocalContext.current
+    val igVersion = remember { instagramVersion(context) }
+    val version = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})"
+    val openInstagram: () -> Unit = {
+        context.packageManager.getLaunchIntentForPackage(IG_PACKAGE)?.let(context::startActivity)
+    }
+    val miuix = LocalUiStyle.current == UiStyle.MIUIX
+    val shape = RoundedCornerShape(if (miuix) 16.dp else 24.dp)
+    val card = Modifier
+        .padding(horizontal = if (miuix) 12.dp else 16.dp)
+        .padding(bottom = 12.dp)
+        .fillMaxWidth()
+        .clip(shape)
+    // No indication or tilt: the card doesn't animate.
+    val click = Modifier.clickable(
+        interactionSource = remember { MutableInteractionSource() },
+        indication = null,
+        onClick = openInstagram,
+    )
+    if (!active) {
+        NotActiveCard(card)
+        return
+    }
+    Column {
+        WorkingCard(card.then(click), version, igVersion)
+        if (igVersion == null) {
+            Box(Modifier.padding(horizontal = if (miuix) 24.dp else 28.dp).padding(bottom = 12.dp)) {
+                CardText(
+                    "The official Instagram app (com.instagram.android) isn't installed. " +
+                        "InstaGlass only works with it, not with Lite, clones or mods.",
+                    13.sp,
+                    FontWeight.Normal,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WorkingCard(modifier: Modifier, version: String, igVersion: String?) {
+    val dark = LocalDarkTheme.current
+    val dynamic = LocalDynamicColor.current
+    val container = when {
+        dynamic -> Palette.container
+        dark -> Color(0xFF1A3825)
+        else -> Color(0xFFDFFAE4)
+    }
+    Box(modifier.height(116.dp).background(container)) {
+        // The huge check, peeking from the bottom right corner.
+        Box(
+            modifier = Modifier.fillMaxSize().offset(27.dp, 31.dp),
+            contentAlignment = Alignment.BottomEnd,
+        ) {
+            Icon(
+                Icons.Rounded.CheckCircle,
+                tint = if (dynamic) Palette.primary.copy(alpha = 0.8f) else Color(0xFF36D167),
+                modifier = Modifier.size(110.dp),
+            )
+        }
+        if (igVersion != null) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(16.dp, 10.dp),
+                contentAlignment = Alignment.BottomStart,
+            ) {
+                CardText("Instagram $igVersion", 16.sp, FontWeight.Medium)
+            }
+        }
+        Box(
+            modifier = Modifier.fillMaxSize().padding(16.dp, 14.dp),
+            contentAlignment = Alignment.TopStart,
+        ) {
+            Column {
+                CardText("Module enabled", 22.sp, FontWeight.SemiBold)
+                Spacer(Modifier.height(1.dp))
+                CardText("Version: $version", 15.sp, FontWeight.Normal)
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotActiveCard(modifier: Modifier) {
+    Row(
+        modifier.background(Palette.error).padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(Icons.Rounded.Warning)
+        Spacer(Modifier.width(12.dp))
+        Column {
+            CardText("Not activated", 18.sp, FontWeight.SemiBold)
+            CardText(
+                "Enable InstaGlass in LSPosed / Vector and tick Instagram in its scope. " +
+                    "Right after installing or updating, close this app and open it again.",
+                14.sp,
+                FontWeight.Normal,
+            )
+        }
+    }
+}
+
+/** Card text with the same size in Miuix and Material 3. */
+@Composable
+private fun CardText(text: String, size: TextUnit, weight: FontWeight) {
+    val color = Palette.onSurface
+    if (LocalUiStyle.current == UiStyle.MIUIX) {
+        MiuixText(text, fontSize = size, fontWeight = weight, color = color)
+    } else {
+        M3Text(text, fontSize = size, fontWeight = weight, color = color)
+    }
+}
+
+/** The installed Instagram version (without the build suffix), or null if it isn't installed. */
+private fun instagramVersion(context: Context): String? = try {
+    context.packageManager.getPackageInfo(IG_PACKAGE, 0).versionName
+        ?.split('.')?.take(3)?.joinToString(".")
+} catch (e: PackageManager.NameNotFoundException) {
+    null
+}

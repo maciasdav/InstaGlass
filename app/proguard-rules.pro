@@ -1,7 +1,7 @@
-# El módulo entra por reflexión: LSPosed instancia HookEntry desde xposed_init,
-# y Settings escribe los campos de GlassParams por nombre. Se conserva entero.
--keep class com.maciasdxv.igglass.** { *; }
+# The module is entered through reflection: LSPosed instantiates Entry from
+# xposed_init, and Settings writes GlassParams fields by reference. Keep it whole.
+-keep class io.github.maciasdav.instaglass.** { *; }
 -keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# La API de Xposed la pone LSPosed en tiempo de ejecución (compileOnly).
+# LSPosed provides the Xposed API at runtime (compileOnly).
 -dontwarn de.robv.android.xposed.**

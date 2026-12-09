@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Versión (ej. 1.0.0). Se crea la Release v<versión>."
+        description: "Version (e.g. 1.0.0). Creates the v<version> release."
         required: true
 
 permissions:
@@ -26,7 +26,7 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v6
 
-      - name: Versión
+      - name: Version
         id: version
         run: |
           if [ -n "${{ inputs.version }}" ]; then
@@ -37,17 +37,17 @@ jobs:
           echo "name=$VERSION" >> "$GITHUB_OUTPUT"
           echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
 
-      - name: Clave de firma
+      - name: Signing key
         env:
           KEYSTORE_BASE64: ${{ secrets.SIGNING_KEYSTORE_BASE64 }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
-            echo "::error::Falta el secret SIGNING_KEYSTORE_BASE64"
+            echo "::error::Missing the SIGNING_KEYSTORE_BASE64 secret"
             exit 1
           fi
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/instaglass.jks"
 
-      - name: Compilar APK
+      - name: Build APK
         env:
           SIGNING_STORE_FILE: ${{ runner.temp }}/instaglass.jks
           SIGNING_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
@@ -59,9 +59,9 @@ jobs:
             -PversionCode="$((100 + ${{ github.run_number }}))"
           cp app/build/outputs/apk/release/app-release.apk "instaglass-${{ steps.version.outputs.tag }}.apk"
 
-      # Las notas salen de la sección "## <versión>" de CHANGELOG.md. Si no hay
-      # sección para esta versión, se usan las notas automáticas de GitHub.
-      - name: Notas de la versión
+      # The notes come from the "## <version>" section of CHANGELOG.md. If there's
+      # no section for this version, GitHub's automatic notes are used.
+      - name: Release notes
         id: notes
         run: |
           awk -v v="${{ steps.version.outputs.name }}" '
@@ -71,17 +71,17 @@ jobs:
           if [ -s release-notes.md ] && grep -q '[^[:space:]]' release-notes.md; then
             echo "generate=false" >> "$GITHUB_OUTPUT"
           else
-            echo "::warning::CHANGELOG.md no tiene sección para ${{ steps.version.outputs.name }}; se usan notas automáticas"
+            echo "::warning::CHANGELOG.md has no section for ${{ steps.version.outputs.name }}; using automatic notes"
             : > release-notes.md
             echo "generate=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Publicar Release
+      - name: Publish release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ steps.version.outputs.tag }}
-          # El tag se crea sobre el commit compilado, no sobre la rama por defecto
-          # (al lanzar a mano desde otra rama, la 1.0.3 quedó apuntando a main).
+          # The tag is created on the built commit, not on the default branch
+          # (when run by hand from another branch, 1.0.3 ended up pointing at main).
           target_commitish: ${{ github.sha }}
           name: InstaGlass ${{ steps.version.outputs.tag }}
           body_path: release-notes.md

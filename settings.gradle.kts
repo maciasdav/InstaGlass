@@ -10,9 +10,9 @@ dependencyResolutionManagement {
     repositories {
         google()
         mavenCentral()
-        // API clásica de Xposed (82), compatible con LSPosed.
+        // Classic Xposed API (82), compatible with LSPosed.
         maven("https://api.xposed.info/")
     }
 }
-rootProject.name = "igglass-app"
+rootProject.name = "instaglass"
 include(":app")

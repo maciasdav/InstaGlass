@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Leer la versión de Instagram y abrirlo desde la tarjeta de estado. -->
+    <!-- Read Instagram's version and open it from the status card. -->
     <queries>
         <package android:name="com.instagram.android" />
     </queries>
@@ -27,7 +27,7 @@
         <meta-data
             android:name="xposeddescription"
             android:value="iOS 26-style liquid glass tab bar for Instagram" />
-        <!-- 93: "XSharedPreferences nuevo" (la app escribe, el módulo lee). -->
+        <!-- 93: "new XSharedPreferences" (the app writes, the module reads). -->
         <meta-data
             android:name="xposedminversion"
             android:value="93" />
